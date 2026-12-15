@@ -116,6 +116,8 @@ th{font-family:Jua,sans-serif;font-weight:400;color:var(--soft)}
 .bar{height:14px;border-radius:999px;background:var(--line);overflow:hidden;min-width:70px}
 .bar i{display:block;height:100%;background:var(--mint);border-radius:999px}
 .up{color:var(--good);font-family:Jua,sans-serif}
+.chip{display:inline-block;font-size:13px;border-radius:999px;padding:1px 8px;margin:2px 3px 2px 0;white-space:nowrap}
+.chip.did{background:var(--goodbg);color:var(--good)}.chip.skip{background:var(--redbg);color:var(--red)}.chip.part{background:var(--hl);color:var(--ink)}
 select{font:18px "Gowun Dodum",sans-serif;min-height:48px;border-radius:14px;border:3px solid var(--line);background:var(--card);color:var(--ink);padding:4px 12px}
 main{padding-block:22px 48px}
 @media(prefers-reduced-motion:reduce){.stone.now,.dots span{animation:none}}
@@ -254,7 +256,7 @@ main{padding-block:22px 48px}
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">우리 반 읽기 현황</h2>
         <div class="row"><label for="classSel" class="note">반</label><select id="classSel"></select><button class="ghost small" id="refresh">새로고침</button></div>
       </div>
-      <div class="tbl" style="margin-top:14px"><table class="stack"><thead><tr><th>번호</th><th>이름</th><th>지금</th><th>단계 진행</th><th>첫 기록</th><th>최근 기록</th><th>최근 날짜</th></tr></thead><tbody id="tbody"></tbody></table></div>
+      <div class="tbl" style="margin-top:14px"><table class="stack"><thead><tr><th>번호</th><th>이름</th><th>지금</th><th>단계 진행</th><th>첫 기록</th><th>최근 기록</th><th>최근 날짜</th><th>최근 차시 활동</th></tr></thead><tbody id="tbody"></tbody></table></div>
       <p class="note">기록은 1분에 바르게 읽은 어절 수예요.</p>
     </div>
   </section>
@@ -397,11 +399,12 @@ function align(idxs,said){
 
 /* ---------- 읽기 활동 ---------- */
 const STEPS=['들으며 눈으로 읽기','따라 읽기','스스로 읽기 (1분)','함께 읽기','이해 문제'];
-let cur=null,ws=[],sents=[],step=0,reach=0,sIdx=0,res=null,wrong=[],answers={},clock=null;
+let cur=null,ws=[],sents=[],step=0,reach=0,sIdx=0,res=null,wrong=[],answers={},clock=null,acts={},heardS=new Set();
+const mark=(k,v)=>{if(v==='건너뜀'&&acts[k]==='했음')return;acts[k]=v};
 function open(l,c){
   cur=find(l,c);if(!cur)return;ws=words(cur.지문);
   sents=[];let a=0;ws.forEach((w,i)=>{if(/[.?!]["”']?$/.test(w)||i===ws.length-1){sents.push([a,i]);a=i+1}});
-  step=0;reach=0;sIdx=0;res=null;wrong=[];answers={};
+  step=0;reach=0;sIdx=0;res=null;wrong=[];answers={};acts={듣기:'',따라읽기:'',스스로읽기:'',함께읽기:''};heardS=new Set();
   $('readTitle').textContent=`${cur.단계}단계 ${cur.차시}차시 「${cur.제목}」`;
   $('readSrc').textContent=`${cur.출처} · ${ws.length}어절`;
   $('passage').innerHTML=ws.map((w,i)=>`<span class="w" id="w${i}">${esc(w)}</span>`).join(' ');
@@ -424,16 +427,17 @@ function goStep(s){
   const msg=$('readMsg'),ctl=$('ctl');
   if(s===0){
     msg.textContent='선생님 목소리를 들으며 노란 글자를 눈으로 따라가요.';
-    ctl.innerHTML=`<div class="row"><button id="play">들어 보기</button>${reach>0?nextBtn('다음: 따라 읽기'):''}</div>`;
-    $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,0.9,hl,()=>{reach=Math.max(reach,1);goStep(0)})};
+    ctl.innerHTML=`<div class="row"><button id="play">들어 보기</button>${acts.듣기==='했음'?nextBtn('다음: 따라 읽기'):'<button class="ghost small" id="skip">듣기 건너뛰기</button>'}</div>`;
+    $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,0.9,hl,()=>{mark('듣기','했음');reach=Math.max(reach,1);goStep(0)})};
+    if($('skip'))$('skip').onclick=()=>{mark('듣기','건너뜀');reach=Math.max(reach,1);goStep(1)};
   }
   if(s===1){sIdx=0;followReady()}
   if(s===2)solo();
   if(s===3){
     msg.textContent='목소리와 같은 빠르기로 소리 내어 함께 읽어요.';
-    ctl.innerHTML=`<div class="row"><button id="play">함께 읽기 시작</button>${reach>3?nextBtn('문제 풀러 가기','pink'):'<button class="ghost small" id="skip">함께 읽기 건너뛰기</button>'}</div>`;
-    $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,1,hl,()=>{reach=Math.max(reach,4);goStep(3)})};
-    if($('skip'))$('skip').onclick=()=>{reach=Math.max(reach,4);goStep(4)};
+    ctl.innerHTML=`<div class="row"><button id="play">함께 읽기 시작</button>${acts.함께읽기==='했음'?nextBtn('문제 풀러 가기','pink'):'<button class="ghost small" id="skip">함께 읽기 건너뛰기</button>'}</div>`;
+    $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,1,hl,()=>{mark('함께읽기','했음');reach=Math.max(reach,4);goStep(3)})};
+    if($('skip'))$('skip').onclick=()=>{mark('함께읽기','건너뜀');reach=Math.max(reach,4);goStep(4)};
   }
   bindNext();
 }
@@ -446,15 +450,20 @@ function followReady(note){
     ${reach>1&&sIdx>=sents.length?nextBtn('다음: 스스로 읽기'):'<button class="ghost small" id="skip">따라 읽기 건너뛰기</button>'}</div>`;
   if(sIdx>=sents.length)sIdx=0;
   $('fstart').onclick=()=>{followOn=true;tries=0;followCtl();followSentence()};
-  if($('skip'))$('skip').onclick=()=>{stopAll();reach=Math.max(reach,2);goStep(2)};
+  if($('skip'))$('skip').onclick=()=>{stopAll();followMark();reach=Math.max(reach,2);goStep(2)};
   bindNext();
+}
+function followMark(done){
+  const n=heardS.size,t=sents.length;
+  if(!n){mark('따라읽기','건너뜀');return}
+  mark('따라읽기',n>=t||(done&&n*2>=t)?'했음':`일부(${n}/${t}문장)`);
 }
 function followCtl(){
   $('ctl').innerHTML=`<div class="listen" id="lsn" hidden><span class="dots"><span></span><span></span><span></span></span><span>따라 읽어 보세요…</span></div>
     <div class="row" style="margin-top:10px"><button class="ghost small" id="fstop">멈추기</button><button class="ghost small" id="fpass">이 문장 넘기기</button><button class="ghost small" id="skip">따라 읽기 건너뛰기</button></div>`;
   $('fstop').onclick=()=>{stopAll();followReady('멈췄어요. 다시 누르면 이 문장부터 이어서 해요.')};
   $('fpass').onclick=()=>{stopAll();followOn=true;nextSentence()};
-  $('skip').onclick=()=>{stopAll();reach=Math.max(reach,2);goStep(2)};
+  $('skip').onclick=()=>{stopAll();followMark();reach=Math.max(reach,2);goStep(2)};
 }
 function followSentence(){
   if(!followOn)return;
@@ -480,6 +489,7 @@ function followListen(){
       else nextSentence();
       return;
     }
+    heardS.add(sIdx);
     const idx=[];for(let i=a;i<=b;i++)idx.push(i);
     const ok=align(idx,r.text),bad=idx.filter(i=>!ok.has(i));
     paint((e,i)=>{if(i<a||i>b)e.classList.add('dim');else e.classList.add(bad.includes(i)?'bad':'fixed')});
@@ -492,16 +502,17 @@ function followListen(){
 function nextSentence(){
   if(!followOn)return;
   tries=0;sIdx++;
-  if(sIdx>=sents.length){followOn=false;reach=Math.max(reach,2);renderSteps();followReady('따라 읽기를 다 했어요! 이제 혼자 읽어 봐요.');return}
+  if(sIdx>=sents.length){followOn=false;followMark(true);reach=Math.max(reach,2);renderSteps();followReady('따라 읽기를 다 했어요! 이제 혼자 읽어 봐요.');return}
   followSentence();
 }
 
 function solo(note){
   $('readMsg').textContent=note||'이번엔 혼자서 읽어요. 시작을 누르면 1분 동안 읽을 수 있어요.';
-  $('ctl').innerHTML=`<div class="row"><button class="pink" id="go">${MIC}시작</button>${reach>2?nextBtn('다음: 함께 읽기'):''}</div>
+  $('ctl').innerHTML=`<div class="row"><button class="pink" id="go">${MIC}시작</button>${res?nextBtn('다음: 함께 읽기'):'<button class="ghost small" id="skip">스스로 읽기 건너뛰기</button>'}</div>
     <div class="listen" id="lsn" hidden><span class="timer" id="tm">60</span><span class="dots"><span></span><span></span><span></span></span><span>듣고 있어요…</span><button class="ghost small" id="end">다 읽었어요</button></div>
     <div id="soloRes"></div>`;
   if(res)showSolo(note);
+  if($('skip'))$('skip').onclick=()=>{stopAll();mark('스스로읽기','건너뜀');reach=Math.max(reach,3);goStep(3)};
   $('go').onclick=()=>{
     res=null;wrong=[];$('fixlist').innerHTML='';$('soloRes').innerHTML='';paint();
     $('go').disabled=true;$('lsn').hidden=false;const t0=Date.now();let running=true;$('tm').textContent=60;
@@ -516,7 +527,7 @@ function solo(note){
       const all=ws.map((_,i)=>i),ok=align(all,r.text);
       const last=Math.max(-1,...[...ok].filter(i=>clean(ws[i])));
       const bad=all.filter(i=>i<=last&&!ok.has(i)),read=last+1;
-      res={read,err:bad.length,ok:read-bad.length,sec};
+      res={read,err:bad.length,ok:read-bad.length,sec};mark('스스로읽기','했음');
       wrong=bad.map(i=>({i,ok:false}));
       solo();bindNext();
     });
@@ -556,7 +567,8 @@ $('backRead').onclick=()=>goStep(3);
 $('submitQuiz').onclick=()=>{
   const right=cur.문제.filter((q,i)=>answers[i]===q.a).length,pass=right>=2;
   const rec={단계:cur.단계,차시:cur.차시,읽은어절:res?res.read:null,오류어절:res?res.err:null,바른어절:res?res.ok:null,읽은초:res?res.sec:null,
-             틀린어절:wrong.map(x=>clean(ws[x.i])).join(', '),정답수:right};
+             틀린어절:wrong.map(x=>clean(ws[x.i])).join(', '),정답수:right,
+             듣기:acts.듣기||'안 함',따라읽기:acts.따라읽기||'안 함',스스로읽기:acts.스스로읽기||'안 함',함께읽기:acts.함께읽기||'안 함'};
   const done=note=>{
     const w=wcpm({읽은초:rec.읽은초,바른어절:rec.바른어절});
     $('resTitle').textContent=pass?`${cur.단계}단계 ${cur.차시}차시 통과!`:'조금만 더 해 봐요';
@@ -578,15 +590,19 @@ $('submitQuiz').onclick=()=>{
 $('backHome').onclick=()=>{tab=myLevel;renderHome();show('screen-home')};
 
 /* ---------- 교사 ---------- */
+function actChips(a){
+  if(!a)return '-';
+  return ['듣기','따라읽기','스스로읽기','함께읽기'].map(k=>{const v=String(a[k]||'안 함');const c=v==='했음'?'did':v==='건너뜀'?'skip':'part';return `<span class="chip ${c}">${k.replace('읽기','')} ${esc(v)}</span>`}).join('');
+}
 function loadClass(){
-  $('tbody').innerHTML='<tr><td colspan="7">불러오는 중…</td></tr>';
+  $('tbody').innerHTML='<tr><td colspan="8">불러오는 중…</td></tr>';
   api('class',{반:$('classSel').value}).then(rows=>{
     $('tbody').innerHTML=rows.length?rows.map(r=>{
       const up=r.첫기록!==null&&r.최근기록!==null&&r.최근기록>r.첫기록?` <span class="up">+${r.최근기록-r.첫기록}</span>`:'';
       const now=r.차시>LESSONS?`${r.단계}단계 완료`:`${r.단계}단계 ${r.차시}차시`;
-      return `<tr><td>${esc(r.번호)}</td><td>${esc(r.이름)}</td><td>${now}</td><td><div class="bar"><i style="width:${Math.round(Math.min(LESSONS,r.차시-1)/LESSONS*100)}%"></i></div></td><td>${r.첫기록===null?'-':esc(r.첫기록)+'어절'}</td><td>${r.최근기록===null?'-':esc(r.최근기록)+'어절'}${up}</td><td>${esc(r.최근날짜||'아직 안 함')}</td></tr>`;
-    }).join(''):'<tr><td colspan="7">이 반에 등록된 학생이 없어요. 학생 시트를 확인해 주세요.</td></tr>';
-  }).catch(e=>{$('tbody').innerHTML='<tr><td colspan="7" class="err">'+esc(errMsg(e))+'</td></tr>'});
+      return `<tr><td>${esc(r.번호)}</td><td>${esc(r.이름)}</td><td>${now}</td><td><div class="bar"><i style="width:${Math.round(Math.min(LESSONS,r.차시-1)/LESSONS*100)}%"></i></div></td><td>${r.첫기록===null?'-':esc(r.첫기록)+'어절'}</td><td>${r.최근기록===null?'-':esc(r.최근기록)+'어절'}${up}</td><td>${esc(r.최근날짜||'아직 안 함')}</td><td>${actChips(r.최근활동)}${r.건너뜀수?`<div class="note">지금까지 건너뜀 ${esc(r.건너뜀수)}번</div>`:''}</td></tr>`;
+    }).join(''):'<tr><td colspan="8">이 반에 등록된 학생이 없어요. 학생 시트를 확인해 주세요.</td></tr>';
+  }).catch(e=>{$('tbody').innerHTML='<tr><td colspan="8" class="err">'+esc(errMsg(e))+'</td></tr>'});
 }
 $('classSel').onchange=loadClass;$('refresh').onclick=loadClass;
 $('switchBtn').onclick=()=>{
