@@ -123,7 +123,7 @@ main{padding-block:22px 48px}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <style>
 .err{color:var(--red)}
-.btnlink{display:inline-block;font-family:Jua,sans-serif;font-size:22px;line-height:56px;min-height:56px;padding:0 28px;border-radius:999px;background:var(--pink);color:#fff;text-decoration:none;box-shadow:0 5px 0 #e0658c;margin:8px 0}
+.btnlink{display:inline-block;font-family:Jua,sans-serif;font-size:22px;line-height:1.3;min-height:56px;padding:14px 28px;border-radius:999px;background:var(--pink);color:#fff;text-decoration:none;box-shadow:0 5px 0 #e0658c;margin:8px 0}
 .btnlink:focus-visible{outline:4px solid var(--yellow);outline-offset:3px}
 #loading{text-align:center;font-family:Jua,sans-serif;font-size:26px;color:var(--blue);padding:60px 0}
 </style>
@@ -349,10 +349,11 @@ $('startBtn').onclick=()=>open(myLevel,nowLesson(myLevel));
 const SS=window.speechSynthesis;let koVoice=null,ttsTimers=[];
 function loadVoices(){try{koVoice=(SS.getVoices()||[]).find(v=>/^ko/i.test(v.lang))||null}catch(e){}}
 if(SS){loadVoices();try{SS.onvoiceschanged=loadVoices}catch(e){}}
-function stopSpeak(){ttsTimers.forEach(t=>{clearTimeout(t);clearInterval(t)});ttsTimers=[];try{SS&&SS.cancel()}catch(e){}}
+let speakSeq=0;
+function stopSpeak(){speakSeq++;ttsTimers.forEach(t=>{clearTimeout(t);clearInterval(t)});ttsTimers=[];try{SS&&SS.cancel()}catch(e){}}
 function speak(text,rate,onIdx,onEnd){
-  stopSpeak();const ws=words(text);let done=false;
-  const fin=()=>{if(done)return;done=true;stopSpeak();onIdx(-1);onEnd&&onEnd()};
+  stopSpeak();const ws=words(text);let done=false;const my=++speakSeq;
+  const fin=()=>{if(done||my!==speakSeq)return;done=true;stopSpeak();onIdx(-1);onEnd&&onEnd()};
   const fake=()=>{let i=0;onIdx(0);ttsTimers.push(setInterval(()=>{i++;i>=ws.length?fin():onIdx(i)},Math.round(450/rate)))};
   if(!SS||!window.SpeechSynthesisUtterance||!koVoice){$('devNote').textContent='이 기기에서 한국어 읽어 주기 목소리를 찾지 못해 글자만 차례로 짚어 줘요.';fake();return}
   try{
@@ -413,7 +414,8 @@ $('steps').onclick=e=>{const b=e.target.closest('button[data-s]');if(b&&!b.disab
 const nextBtn=(label,cls='mint')=>`<button class="${cls}" id="nextStep">${label}</button>`;
 function bindNext(){const b=$('nextStep');if(b)b.onclick=()=>{reach=Math.max(reach,step+1);goStep(step+1)}}
 const MIC='<svg class="mic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="8" y="2" width="8" height="13" rx="4" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
-function stopAll(){stopSpeak();if(active)active.stop();active=null;clearInterval(clock)}
+let followOn=false,tries=0,followTimer=null,followSeq=0;
+function stopAll(){followOn=false;followSeq++;clearTimeout(followTimer);stopSpeak();if(active)active.stop();active=null;clearInterval(clock)}
 
 function goStep(s){
   stopAll();step=s;reach=Math.max(reach,s);renderSteps();$('fixlist').innerHTML='';
@@ -425,41 +427,73 @@ function goStep(s){
     ctl.innerHTML=`<div class="row"><button id="play">들어 보기</button>${reach>0?nextBtn('다음: 따라 읽기'):''}</div>`;
     $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,0.9,hl,()=>{reach=Math.max(reach,1);goStep(0)})};
   }
-  if(s===1){sIdx=Math.min(sIdx,sents.length-1);oneSentence()}
+  if(s===1){sIdx=0;followReady()}
   if(s===2)solo();
   if(s===3){
     msg.textContent='목소리와 같은 빠르기로 소리 내어 함께 읽어요.';
-    ctl.innerHTML=`<div class="row"><button id="play">함께 읽기 시작</button>${reach>3?nextBtn('문제 풀러 가기','pink'):''}</div>`;
+    ctl.innerHTML=`<div class="row"><button id="play">함께 읽기 시작</button>${reach>3?nextBtn('문제 풀러 가기','pink'):'<button class="ghost small" id="skip">함께 읽기 건너뛰기</button>'}</div>`;
     $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,1,hl,()=>{reach=Math.max(reach,4);goStep(3)})};
+    if($('skip'))$('skip').onclick=()=>{reach=Math.max(reach,4);goStep(4)};
   }
   bindNext();
 }
 
-function oneSentence(){
+/* ---------- 따라 읽기: 한 번 시작하면 문장마다 듣기 → 따라 읽기 → 다음 문장 자동 ---------- */
+function followReady(note){
+  paint();
+  $('readMsg').textContent=note||'시작을 누르면 한 문장씩 들려줘요. 듣고 나서 바로 따라 읽으면 다음 문장으로 넘어가요.';
+  $('ctl').innerHTML=`<div class="row"><button id="fstart">${MIC}${sIdx>0&&sIdx<sents.length?'이어서 따라 읽기':'따라 읽기 시작'}</button>
+    ${reach>1&&sIdx>=sents.length?nextBtn('다음: 스스로 읽기'):'<button class="ghost small" id="skip">따라 읽기 건너뛰기</button>'}</div>`;
+  if(sIdx>=sents.length)sIdx=0;
+  $('fstart').onclick=()=>{followOn=true;tries=0;followCtl();followSentence()};
+  if($('skip'))$('skip').onclick=()=>{stopAll();reach=Math.max(reach,2);goStep(2)};
+  bindNext();
+}
+function followCtl(){
+  $('ctl').innerHTML=`<div class="listen" id="lsn" hidden><span class="dots"><span></span><span></span><span></span></span><span>따라 읽어 보세요…</span></div>
+    <div class="row" style="margin-top:10px"><button class="ghost small" id="fstop">멈추기</button><button class="ghost small" id="fpass">이 문장 넘기기</button><button class="ghost small" id="skip">따라 읽기 건너뛰기</button></div>`;
+  $('fstop').onclick=()=>{stopAll();followReady('멈췄어요. 다시 누르면 이 문장부터 이어서 해요.')};
+  $('fpass').onclick=()=>{stopAll();followOn=true;nextSentence()};
+  $('skip').onclick=()=>{stopAll();reach=Math.max(reach,2);goStep(2)};
+}
+function followSentence(){
+  if(!followOn)return;
   const [a,b]=sents[sIdx];
   paint((e,i)=>{if(i<a||i>b)e.classList.add('dim')});
-  $('readMsg').textContent=`${sIdx+1}번째 문장이에요. 먼저 듣고, 똑같이 따라 읽어요. (${sIdx+1}/${sents.length})`;
-  const last=sIdx===sents.length-1;
-  $('ctl').innerHTML=`<div class="row"><button class="ghost" id="play">들어 보기</button><button id="say">${MIC}따라 읽기</button>
-    ${sIdx>0?'<button class="ghost small" id="prev">앞 문장</button>':''}
-    <button class="mint" id="nextS" hidden>${last?'다음: 스스로 읽기':'다음 문장'}</button></div>
-    <div class="listen" id="lsn" hidden><span class="dots"><span></span><span></span><span></span></span><span>듣고 있어요…</span></div>`;
-  const text=ws.slice(a,b+1).join(' ');
-  $('play').onclick=()=>speak(text,0.85,i=>hl(i<0?-1:a+i));
-  if($('prev'))$('prev').onclick=()=>{sIdx--;oneSentence()};
-  $('say').onclick=()=>{
-    stopSpeak();$('say').disabled=true;$('lsn').hidden=false;
-    hear(false,null,r=>{
-      $('lsn').hidden=true;$('say').disabled=false;$('nextS').hidden=false;
-      if(r.err){$('readMsg').textContent=micMsg(r.err);return}
-      if(!r.text){$('readMsg').textContent='목소리가 들리지 않았어요. 조금 더 크게 다시 읽어 볼까요?';return}
-      const idx=[];for(let i=a;i<=b;i++)idx.push(i);
-      const ok=align(idx,r.text),bad=idx.filter(i=>!ok.has(i));
-      paint((e,i)=>{if(i<a||i>b)e.classList.add('dim');else if(bad.includes(i))e.classList.add('bad')});
-      $('readMsg').textContent=bad.length?'빨간 어절을 한 번 더 들어 보고 따라 읽어 볼까요?':'아주 잘 따라 읽었어요!';
-    });
-  };
-  $('nextS').onclick=()=>{if(last){reach=Math.max(reach,2);goStep(2)}else{sIdx++;oneSentence()}};
+  $('lsn').hidden=true;
+  $('readMsg').textContent=`${sIdx+1}번째 문장을 잘 들어요. (${sIdx+1}/${sents.length})`;
+  speak(ws.slice(a,b+1).join(' '),0.85,i=>hl(i<0?-1:a+i),()=>{if(followOn)followListen()});
+}
+function followListen(){
+  if(!followOn)return;
+  const [a,b]=sents[sIdx];
+  $('readMsg').textContent=tries?'빨간 어절을 생각하며 한 번 더 읽어 봐요.':'이제 똑같이 따라 읽어요.';
+  $('lsn').hidden=false;
+  const my=++followSeq;
+  hear(false,null,r=>{
+    if(!followOn||my!==followSeq)return;
+    $('lsn').hidden=true;
+    if(r.err){stopAll();followReady(micMsg(r.err));return}
+    if(!r.text){
+      tries++;
+      if(tries<3){$('readMsg').textContent='목소리가 들리지 않았어요. 조금 더 크게 읽어 볼까요?';followTimer=setTimeout(followListen,900)}
+      else nextSentence();
+      return;
+    }
+    const idx=[];for(let i=a;i<=b;i++)idx.push(i);
+    const ok=align(idx,r.text),bad=idx.filter(i=>!ok.has(i));
+    paint((e,i)=>{if(i<a||i>b)e.classList.add('dim');else e.classList.add(bad.includes(i)?'bad':'fixed')});
+    if(!bad.length){$('readMsg').textContent='맞았어요! 다음 문장으로 가요.';followTimer=setTimeout(nextSentence,1000);return}
+    tries++;
+    if(tries<2){$('readMsg').textContent='빨간 어절을 다시 읽어 봐요.';followTimer=setTimeout(followListen,1200)}
+    else{$('readMsg').textContent='좋아요, 다음 문장으로 가요.';followTimer=setTimeout(nextSentence,1300)}
+  });
+}
+function nextSentence(){
+  if(!followOn)return;
+  tries=0;sIdx++;
+  if(sIdx>=sents.length){followOn=false;reach=Math.max(reach,2);renderSteps();followReady('따라 읽기를 다 했어요! 이제 혼자 읽어 봐요.');return}
+  followSentence();
 }
 
 function solo(note){
