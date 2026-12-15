@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소리 내어 읽기 놀이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--sky:light-dark(#bfe6ff,#14284a);--sky2:light-dark(#e6f6ff,#0d1b33);
+--bg:light-dark(#f4fbff,#0b1629);--card:light-dark(#ffffff,#16284a);
+--ink:light-dark(#1d3557,#e9f3ff);--soft:light-dark(#5b7594,#9fb8d6);
+--blue:light-dark(#2f8cff,#5aa8ff);--blue-d:light-dark(#1769d1,#2f8cff);
+--pink:#ff8fb1;--yellow:#ffd54a;--mint:light-dark(#5fd3a8,#4cc79a);
+--red:light-dark(#ff5a6e,#ff7a8a);--redbg:light-dark(#ffe3e7,#4a1f2a);
+--goodbg:light-dark(#dcf8ec,#1d4a3a);--good:light-dark(#178a5f,#7be0b6);
+--hl:light-dark(#fff0a8,#5a4a10);
+--line:light-dark(#d6ebfa,#24406b);--cloud:light-dark(#ffffff,#2a4470)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.6 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button,.jua{font-family:"Jua","Gowun Dodum",system-ui,sans-serif;font-weight:400}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.1;margin:0}
+h2{font-size:clamp(26px,4.5vw,36px);line-height:1.15;margin:0 0 12px}
+.wrap{max-width:1000px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+button{font-size:22px;min-height:56px;border:0;border-radius:999px;padding:8px 26px;cursor:pointer;color:#fff;background:var(--blue);box-shadow:0 5px 0 var(--blue-d);transition:transform .1s}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--blue-d)}
+button:focus-visible{outline:4px solid var(--yellow);outline-offset:3px}
+button.ghost{background:var(--card);color:var(--blue);box-shadow:0 5px 0 var(--line)}
+button.pink{background:var(--pink);box-shadow:0 5px 0 #e0658c}
+button.mint{background:var(--mint);box-shadow:0 5px 0 #33a97f}
+button.small{font-size:18px;min-height:48px;padding:6px 18px}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.card{background:var(--card);border-radius:28px;padding:clamp(18px,3vw,30px);box-shadow:0 8px 0 var(--line)}
+.note{font-size:15px;color:var(--soft)}
+
+.sky{position:relative;background:linear-gradient(var(--sky),var(--sky2));margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:22px;overflow:hidden}
+.sky svg.deco{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.who{display:flex;align-items:center;gap:12px}
+.face{width:64px;height:64px;flex:none}
+.hello{font-size:18px;color:var(--soft)}
+
+/* 단계 탭 */
+.tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.tabs button{background:var(--sky2);color:var(--ink);box-shadow:0 5px 0 var(--line);font-size:20px;min-height:52px;padding:6px 20px}
+.tabs button.on{background:var(--blue);color:#fff;box-shadow:0 5px 0 var(--blue-d)}
+.tabs small{font-family:"Gowun Dodum",sans-serif;font-size:14px;opacity:.85;margin-left:6px}
+
+/* 징검다리 */
+.map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 8px;margin:16px 0 6px}
+.stone{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-family:Jua,sans-serif;font-size:clamp(17px,3.4vw,26px);position:relative;padding:0;min-height:0;box-shadow:0 5px 0 rgba(0,0,0,.12)}
+.stone.done{background:var(--mint);box-shadow:0 5px 0 #33a97f}
+.stone.now{background:var(--yellow);color:#6b4a00;box-shadow:0 5px 0 #d9a900;animation:bob 1.6s ease-in-out infinite}
+.stone.open{background:var(--blue)}
+.stone.lock{background:var(--line);color:var(--soft);box-shadow:none;cursor:default}
+.stone .star{position:absolute;top:-6px;right:-4px;width:24px;height:24px}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px;color:var(--soft)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+
+.today{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin-top:18px}
+.src{display:inline-block;font-size:15px;background:var(--sky2);color:var(--soft);border-radius:999px;padding:2px 12px;margin-top:4px}
+.recs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.recs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--sky2);border-radius:18px;padding:10px 16px;font-size:18px}
+.badge{font-family:Jua,sans-serif;background:var(--blue);color:#fff;border-radius:999px;padding:2px 12px;font-size:16px;white-space:nowrap}
+.ok{color:var(--mint);font-family:Jua,sans-serif}.no{color:var(--red);font-family:Jua,sans-serif}
+
+/* 활동 순서 */
+.steps{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;margin-bottom:6px}
+.steps button{flex:none;font-size:17px;min-height:48px;padding:6px 14px;background:var(--sky2);color:var(--soft);box-shadow:none;border:3px solid var(--line)}
+.steps button.on{background:var(--yellow);color:#5a3d00;border-color:#d9a900}
+.steps button.did{background:var(--goodbg);color:var(--good);border-color:var(--mint)}
+.steps button:disabled{opacity:.5}
+
+.passage{font-size:clamp(23px,3.4vw,29px);line-height:2.05;word-break:keep-all}
+.w{border-radius:10px;padding:0 3px;transition:background .2s,opacity .2s}
+.w.hl{background:var(--hl)}
+.w.dim{opacity:.3}
+.w.bad{background:var(--redbg);color:var(--red);text-decoration:underline wavy var(--red);text-underline-offset:6px}
+.w.fixed{background:var(--goodbg);color:var(--good)}
+.mic{width:28px;height:28px;vertical-align:-6px;margin-right:6px}
+.bubble{background:var(--yellow);color:#5a3d00;border-radius:22px;padding:12px 18px;font-family:Jua,sans-serif;font-size:22px;margin:16px 0}
+.listen{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-family:Jua,sans-serif;color:var(--blue);font-size:22px}
+.dots span{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--blue);margin:0 3px;animation:dot 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes dot{50%{transform:translateY(-8px);opacity:.5}}
+.timer{font-family:Jua,sans-serif;font-size:44px;line-height:1;color:var(--pink);min-width:3ch}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.mini div{background:var(--sky2);border-radius:18px;padding:10px;text-align:center;font-size:16px}
+.mini b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:34px;line-height:1.1;color:var(--blue)}
+.mini .r b{color:var(--red)}.mini .g b{color:var(--good)}
+.fixlist{display:grid;gap:12px;margin-top:14px}
+.fix{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--redbg);border-radius:20px;padding:12px 16px}
+.fix.good{background:var(--goodbg)}
+.fix b{font-family:Jua,sans-serif;font-weight:400;font-size:28px}
+.fix small{display:block;font-size:16px;color:var(--soft)}
+
+.q{margin-bottom:22px}
+.q p{font-family:Jua,sans-serif;font-size:24px;margin:0 0 10px}
+.opts{display:flex;flex-wrap:wrap;gap:12px}
+.opts button{background:var(--card);color:var(--ink);box-shadow:0 5px 0 var(--line);border:3px solid var(--line)}
+.opts button.pick{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:0 5px 0 var(--blue-d)}
+
+.result{text-align:center}
+.medal{width:140px;height:140px;margin:0 auto 6px;display:block}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.stat{background:var(--sky2);border-radius:22px;padding:14px 8px;font-size:17px}
+.stat b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:42px;line-height:1.1;color:var(--blue)}
+
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:18px}
+th,td{padding:10px 8px;text-align:left;border-bottom:2px solid var(--line)}
+th{font-family:Jua,sans-serif;font-weight:400;color:var(--soft)}
+.bar{height:14px;border-radius:999px;background:var(--line);overflow:hidden;min-width:70px}
+.bar i{display:block;height:100%;background:var(--mint);border-radius:999px}
+.up{color:var(--good);font-family:Jua,sans-serif}
+select{font:18px "Gowun Dodum",sans-serif;min-height:48px;border-radius:14px;border:3px solid var(--line);background:var(--card);color:var(--ink);padding:4px 12px}
+main{padding-block:22px 48px}
+@media(prefers-reduced-motion:reduce){.stone.now,.dots span{animation:none}}
+@media(max-width:600px){body{font-size:18px}.map{grid-template-columns:repeat(5,minmax(0,1fr))}table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:2px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--soft)}.today{grid-template-columns:1fr}.stats{grid-template-columns:1fr}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<style>
+.err{color:var(--red)}
+.btnlink{display:inline-block;font-family:Jua,sans-serif;font-size:22px;line-height:56px;min-height:56px;padding:0 28px;border-radius:999px;background:var(--pink);color:#fff;text-decoration:none;box-shadow:0 5px 0 #e0658c;margin:8px 0}
+.btnlink:focus-visible{outline:4px solid var(--yellow);outline-offset:3px}
+#loading{text-align:center;font-family:Jua,sans-serif;font-size:26px;color:var(--blue);padding:60px 0}
+</style>
+</head><body>
+<header class="sky">
+  <svg class="deco" viewBox="0 0 1000 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <circle cx="900" cy="40" r="70" fill="#ffd54a" opacity=".9"/>
+    <g fill="var(--cloud)" opacity=".95">
+      <path d="M60 120a30 30 0 0 1 50-22a38 38 0 0 1 70 10a24 24 0 0 1 4 46H70a24 24 0 0 1-10-34z"/>
+      <path d="M560 70a22 22 0 0 1 38-16a28 28 0 0 1 52 8a18 18 0 0 1 2 34h-84a18 18 0 0 1-8-26z" opacity=".8"/>
+    </g>
+    <g fill="var(--pink)" opacity=".55"><circle cx="330" cy="40" r="6"/><circle cx="760" cy="150" r="8"/><circle cx="460" cy="170" r="5"/></g>
+  </svg>
+  <div class="wrap top">
+    <div class="who">
+      <svg class="face" viewBox="0 0 64 64" aria-hidden="true">
+        <ellipse cx="22" cy="12" rx="7" ry="16" fill="#fff" stroke="#ffb3c8" stroke-width="3"/>
+        <ellipse cx="42" cy="12" rx="7" ry="16" fill="#fff" stroke="#ffb3c8" stroke-width="3"/>
+        <circle cx="32" cy="38" r="22" fill="#fff" stroke="#ffb3c8" stroke-width="3"/>
+        <circle cx="24" cy="36" r="3" fill="#1d3557"/><circle cx="40" cy="36" r="3" fill="#1d3557"/>
+        <circle cx="19" cy="44" r="4" fill="#ffc2d4"/><circle cx="45" cy="44" r="4" fill="#ffc2d4"/>
+        <path d="M28 45q4 4 8 0" stroke="#1d3557" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div class="hello" id="hello"></div>
+        <h1>소리 내어 읽기 놀이터</h1>
+      </div>
+    </div>
+    <div class="row">
+      <button class="ghost small" id="switchBtn" hidden>학생 화면 미리 보기</button>
+      <button class="ghost small" id="logoutBtn" hidden>다른 계정</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div id="loading">불러오는 중이에요…</div>
+
+  <!-- 로그인 -->
+  <section id="screen-login" hidden>
+    <div class="card" style="text-align:center">
+      <h2>학교 계정으로 시작해요</h2>
+      <p>처음 한 번만 하면 다음부터는 바로 열려요.</p>
+      <a id="loginLink" class="btnlink" href="#">학교 구글 계정으로 시작하기</a>
+      <p class="note err" id="loginErr"></p>
+    </div>
+  </section>
+
+  <!-- 0. 등록되지 않은 계정 -->
+  <section id="screen-none" hidden>
+    <div class="card">
+      <h2>아직 등록되지 않은 계정이에요</h2>
+      <p>선생님께 이 계정을 알려 주세요: <b id="noneEmail"></b></p>
+    </div>
+  </section>
+
+  <!-- 1. 학생 홈 -->
+  <section id="screen-home" hidden>
+    <div class="card">
+      <h2>나의 징검다리</h2>
+      <div class="tabs" id="tabs"></div>
+      <div class="legend"><span><i style="background:var(--mint)"></i>다 했어요</span><span><i style="background:var(--yellow)"></i>오늘 할 차시</span><span><i style="background:var(--blue)"></i>열린 차시</span><span><i style="background:var(--line)"></i>아직 잠겨 있어요</span></div>
+      <div class="map" id="map"></div>
+      <p class="note" id="previewNote" hidden>선생님 미리 보기예요. 지문이 있는 돌은 모두 열려 있고, 기록은 저장하지 않아요.</p>
+      <div class="today">
+        <div>
+          <div class="jua" style="font-size:26px" id="todayTitle"></div>
+          <span class="src" id="todaySrc"></span>
+        </div>
+        <button class="pink" id="startBtn">오늘 차시 시작</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:22px">
+      <h2>내 기록</h2>
+      <ul class="recs" id="recs"></ul>
+    </div>
+  </section>
+
+  <!-- 2. 읽기 활동 -->
+  <section id="screen-read" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 id="readTitle" style="margin:0"></h2><span class="src" id="readSrc"></span>
+      </div>
+      <div class="steps" id="steps"></div>
+      <div class="passage" id="passage"></div>
+      <div class="bubble" id="readMsg"></div>
+      <div id="ctl"></div>
+      <div class="fixlist" id="fixlist"></div>
+      <p class="note" id="devNote"></p>
+      <button class="ghost small" id="quitRead" style="margin-top:10px">징검다리로 돌아가기</button>
+    </div>
+  </section>
+
+  <!-- 3. 이해 문제 -->
+  <section id="screen-quiz" hidden>
+    <div class="card">
+      <h2>읽은 내용을 생각해 봐요</h2>
+      <div id="quiz"></div>
+      <div class="row"><button class="pink" id="submitQuiz" disabled>다 풀었어요</button><button class="ghost" id="backRead">글 다시 보기</button></div>
+      <p class="note err" id="quizErr"></p>
+    </div>
+  </section>
+
+  <!-- 4. 결과 -->
+  <section id="screen-result" hidden>
+    <div class="card result">
+      <svg class="medal" viewBox="0 0 150 150" aria-hidden="true">
+        <path d="M50 0h20l10 50H60zM80 0h20L90 50H70z" fill="#ff8fb1"/>
+        <circle cx="75" cy="92" r="50" fill="#ffd54a"/><circle cx="75" cy="92" r="38" fill="#ffe680"/>
+        <path d="M75 66l8 17 18 2-13 12 4 18-17-9-17 9 4-18-13-12 18-2z" fill="#ffb300"/>
+      </svg>
+      <h2 id="resTitle"></h2>
+      <div class="stats">
+        <div class="stat"><b id="resWcpm"></b>1분에 바르게 읽은 어절</div>
+        <div class="stat"><b id="resErr"></b>틀린 어절</div>
+        <div class="stat"><b id="resQuiz"></b>맞힌 문제</div>
+      </div>
+      <p id="resMsg" class="jua" style="font-size:22px"></p>
+      <button id="backHome">징검다리로 돌아가기</button>
+    </div>
+  </section>
+
+  <!-- 5. 교사 현황 -->
+  <section id="screen-teacher" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">우리 반 읽기 현황</h2>
+        <div class="row"><label for="classSel" class="note">반</label><select id="classSel"></select><button class="ghost small" id="refresh">새로고침</button></div>
+      </div>
+      <div class="tbl" style="margin-top:14px"><table class="stack"><thead><tr><th>번호</th><th>이름</th><th>지금</th><th>단계 진행</th><th>첫 기록</th><th>최근 기록</th><th>최근 날짜</th></tr></thead><tbody id="tbody"></tbody></table></div>
+      <p class="note">기록은 1분에 바르게 읽은 어절 수예요.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LESSONS=30;
+const LEVELS=[{n:1,label:'1단계',sub:'1학년 수준 · 50~100어절'},{n:2,label:'2단계',sub:'2학년 수준 · 100~120어절'},{n:3,label:'3단계',sub:'3학년 수준 · 120~140어절'}];
+
+let ME=null,PASSAGES=[],records=[],myLevel=1,tab=1,teacherView=false;
+const isPreview=()=>ME&&ME.role==='teacher';
+const errMsg=e=>(e&&e.message)||String(e);
+
+const words=t=>t.split(/\s+/).filter(Boolean);
+const clean=w=>w.replace(/[^가-힣a-zA-Z0-9]/g,'');
+const key=(l,c)=>l+'-'+c;
+const find=(l,c)=>PASSAGES.find(p=>p.단계===l&&p.차시===c);
+function passed(){return new Set(records.filter(r=>r.통과==='O').map(r=>key(r.단계,r.차시)))}
+function nowLesson(l){const p=passed();let c=1;while(c<=LESSONS&&p.has(key(l,c)))c++;return c}
+function calcLevel(){myLevel=isPreview()?1:Math.min(3,Math.max(1,Number(ME.시작단계)||1));while(!isPreview()&&myLevel<3&&nowLesson(myLevel)>LESSONS)myLevel++}
+function show(id){for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==id;window.scrollTo(0,0)}
+const wcpm=r=>r.바른어절===null||r.바른어절===undefined?null:(r.읽은초>0&&r.읽은초<60?Math.round(r.바른어절*60/r.읽은초):r.바른어절);
+
+/* ===== 설정: 배포 후 받은 주소 두 개를 따옴표 안에 붙여 넣으세요 ===== */
+const LOGIN_URL='https://script.google.com/a/macros/cpe.es.kr/s/AKfycbykiRVGo5-6_-XYLtcYhZ3KBm55HifvLtWQam3Uxc8nQ8r5o-LXzGqYlO97qwFEVt1vjA/exec';   // 액세스: cpe.es.kr 도메인 사용자
+const API_URL='https://script.google.com/macros/s/AKfycbyxyBG99ZZIJV7SJTTDg1qZCIUr0lZji6U745WAnhWbSby3LKYqJynYgpLwpsSo4FDGQQ/exec';       // 액세스: 모든 사용자
+/* ================================================================ */
+
+/* ---------- 로그인 표 (이 기기에 기억) ---------- */
+const TKEY='sori-token';
+let token='';
+try{token=localStorage.getItem(TKEY)||''}catch(e){}
+const hm=location.hash.match(/token=([^&]+)/);
+if(hm){token=decodeURIComponent(hm[1]);try{localStorage.setItem(TKEY,token)}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
+function logout(msg){token='';try{localStorage.removeItem(TKEY)}catch(e){}$('loading').hidden=true;$('switchBtn').hidden=true;$('logoutBtn').hidden=true;$('hello').textContent='';$('loginErr').textContent=msg||'';show('screen-login')}
+$('loginLink').href=LOGIN_URL;
+$('logoutBtn').onclick=()=>{stopAll();logout()};
+
+/* ---------- 앱스 스크립트와 주고받기 ---------- */
+function api(action,extra){
+  return fetch(API_URL,{method:'POST',body:JSON.stringify(Object.assign({action,token},extra||{}))})
+    .then(r=>r.json())
+    .then(j=>{if(!j.ok){if(j.auth)logout('로그인이 끝났어요. 다시 시작해 주세요.');throw new Error(j.error)}return j.data});
+}
+
+/* ---------- 시작 ---------- */
+if(LOGIN_URL.startsWith('여기에')||API_URL.startsWith('여기에')){$('loading').textContent='설정이 필요해요: index.html 안의 LOGIN_URL, API_URL에 웹앱 주소를 넣어 주세요.'}
+else if(!token)logout();
+else api('init').then(d=>{
+  ME=d.me;PASSAGES=d.passages;records=d.records;$('loading').hidden=true;$('logoutBtn').hidden=false;
+  if(ME.role==='none'){$('noneEmail').textContent=ME.email||'(계정을 알 수 없음)';show('screen-none');return}
+  if(ME.role==='teacher'){
+    $('switchBtn').hidden=false;$('hello').textContent='선생님';
+    $('classSel').innerHTML=ME.반목록.map(c=>`<option>${esc(c)}</option>`).join('');
+    teacherView=true;loadClass();show('screen-teacher');
+  }else{
+    $('switchBtn').hidden=true;$('hello').textContent=`${ME.반} · ${ME.이름}`;
+    calcLevel();tab=myLevel;renderHome();show('screen-home');
+  }
+}).catch(e=>{if(!token)return;$('loading').innerHTML='불러오지 못했어요. 새로고침해 주세요.<br><span class="note err">'+esc(errMsg(e))+'</span>'});
+
+/* ---------- 홈 ---------- */
+function renderHome(){
+  $('previewNote').hidden=!isPreview();
+  $('tabs').innerHTML=LEVELS.map(L=>`<button class="${L.n===tab?'on':''}" data-l="${L.n}">${L.label}<small>${L.sub}</small></button>`).join('');
+  const p=passed(),n=nowLesson(tab),pv=isPreview();
+  const star='<svg class="star" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z" fill="#ffd54a" stroke="#d9a900"/></svg>';
+  $('map').innerHTML=Array.from({length:LESSONS},(_,i)=>{
+    const c=i+1,has=!!find(tab,c);let cls;
+    if(p.has(key(tab,c)))cls='done';
+    else if(!has)cls='lock';
+    else if(pv)cls=(tab===myLevel&&c===n)?'now':'open';
+    else if(tab<myLevel)cls='open';
+    else if(tab===myLevel)cls=c===n?'now':c<n?'open':'lock';
+    else cls='lock';
+    return `<button class="stone ${cls}" data-c="${c}" ${cls==='lock'?'disabled':''} aria-label="${tab}단계 ${c}차시${has?'':' 준비 중'}">${c}${cls==='done'?star:''}</button>`;
+  }).join('');
+  const nl=nowLesson(myLevel),t=find(myLevel,nl);
+  $('todayTitle').textContent=nl>LESSONS?'모든 차시를 마쳤어요!':t?`오늘은 ${myLevel}단계 ${nl}차시 「${t.제목}」`:`오늘은 ${myLevel}단계 ${nl}차시`;
+  $('todaySrc').textContent=t?`${t.출처} · ${words(t.지문).length}어절`:'지문 준비 중';
+  $('startBtn').disabled=!t;
+  $('recs').innerHTML=records.length?records.slice().reverse().map(r=>{const w=wcpm(r);return `<li><span class="badge">${esc(r.단계)}-${esc(r.차시)}</span><span>${esc(r.날짜)} · 1분에 바르게 ${w===null?'-':esc(w)}어절 · 문제 ${esc(r.정답수)}개</span><span class="${r.통과==='O'?'ok':'no'}">${r.통과==='O'?'통과':'다시'}</span></li>`}).join(''):'<li>아직 기록이 없어요. 첫 차시를 시작해 볼까요?</li>';
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button[data-l]');if(b){tab=+b.dataset.l;renderHome()}};
+$('map').onclick=e=>{const b=e.target.closest('button.stone');if(b&&!b.disabled)open(tab,+b.dataset.c)};
+$('startBtn').onclick=()=>open(myLevel,nowLesson(myLevel));
+
+/* ---------- 읽어 주기 목소리 ---------- */
+const SS=window.speechSynthesis;let koVoice=null,ttsTimers=[];
+function loadVoices(){try{koVoice=(SS.getVoices()||[]).find(v=>/^ko/i.test(v.lang))||null}catch(e){}}
+if(SS){loadVoices();try{SS.onvoiceschanged=loadVoices}catch(e){}}
+function stopSpeak(){ttsTimers.forEach(t=>{clearTimeout(t);clearInterval(t)});ttsTimers=[];try{SS&&SS.cancel()}catch(e){}}
+function speak(text,rate,onIdx,onEnd){
+  stopSpeak();const ws=words(text);let done=false;
+  const fin=()=>{if(done)return;done=true;stopSpeak();onIdx(-1);onEnd&&onEnd()};
+  const fake=()=>{let i=0;onIdx(0);ttsTimers.push(setInterval(()=>{i++;i>=ws.length?fin():onIdx(i)},Math.round(450/rate)))};
+  if(!SS||!window.SpeechSynthesisUtterance||!koVoice){$('devNote').textContent='이 기기에서 한국어 읽어 주기 목소리를 찾지 못해 글자만 차례로 짚어 줘요.';fake();return}
+  try{
+    const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.voice=koVoice;u.rate=rate;
+    const st=[];let p=0;for(const w of ws){p=text.indexOf(w,p);st.push(p);p+=w.length}
+    u.onboundary=e=>{let k=0;while(k+1<st.length&&st[k+1]<=e.charIndex)k++;onIdx(k)};
+    u.onend=fin;u.onerror=()=>{if(!done)fake()};
+    SS.speak(u);ttsTimers.push(setTimeout(fin,ws.length*1000/rate+4000));
+  }catch(e){fake()}
+}
+
+/* ---------- 말소리 듣기 (음성 인식) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let active=null;
+function micMsg(err){
+  if(err==='not-allowed'||err==='service-not-allowed')return '마이크 사용이 막혀 있어요. 주소창의 자물쇠 아이콘을 눌러 마이크를 허용한 뒤 새로고침해 주세요.';
+  if(err==='audio-capture')return '마이크를 찾지 못했어요. 마이크가 연결되어 있는지 확인해 주세요.';
+  if(err==='network')return '인터넷 연결을 확인해 주세요.';
+  if(err==='unsupported')return '이 브라우저에서는 말소리 듣기를 쓸 수 없어요. 크롬으로 열어 주세요.';
+  return '말소리를 듣지 못했어요. ('+err+')';
+}
+function hear(cont,keep,cb){ // cb({text}) 또는 cb({err})
+  if(!SR){cb({err:'unsupported'});return}
+  try{
+    const r=new SR();r.lang='ko-KR';r.continuous=cont;r.interimResults=false;
+    let h='',err=null,fin=false,guard=null;
+    const finish=()=>{if(fin)return;fin=true;clearTimeout(guard);active=null;err?cb({err}):cb({text:h.trim()})};
+    r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)h+=' '+e.results[i][0].transcript};
+    r.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')err=e.error};
+    r.onend=()=>{if(!err&&keep&&keep()){try{r.start();return}catch(x){}}finish()};
+    r.start();
+    if(!cont)guard=setTimeout(()=>{try{r.abort()}catch(x){}setTimeout(finish,300)},8000);
+    active={stop:()=>{keep=null;try{r.stop()}catch(x){}setTimeout(finish,1500)}};
+  }catch(x){cb({err:'start'})}
+}
+function align(idxs,said){
+  const s=(said||'').replace(/\s/g,'');let pos=0;const ok=new Set();
+  for(const i of idxs){const w=clean(ws[i]);if(!w){ok.add(i);continue}
+    const f=s.indexOf(w,pos);if(f>=0&&f-pos<30){ok.add(i);pos=f+w.length}}
+  return ok;
+}
+
+/* ---------- 읽기 활동 ---------- */
+const STEPS=['들으며 눈으로 읽기','따라 읽기','스스로 읽기 (1분)','함께 읽기','이해 문제'];
+let cur=null,ws=[],sents=[],step=0,reach=0,sIdx=0,res=null,wrong=[],answers={},clock=null;
+function open(l,c){
+  cur=find(l,c);if(!cur)return;ws=words(cur.지문);
+  sents=[];let a=0;ws.forEach((w,i)=>{if(/[.?!]["”']?$/.test(w)||i===ws.length-1){sents.push([a,i]);a=i+1}});
+  step=0;reach=0;sIdx=0;res=null;wrong=[];answers={};
+  $('readTitle').textContent=`${cur.단계}단계 ${cur.차시}차시 「${cur.제목}」`;
+  $('readSrc').textContent=`${cur.출처} · ${ws.length}어절`;
+  $('passage').innerHTML=ws.map((w,i)=>`<span class="w" id="w${i}">${esc(w)}</span>`).join(' ');
+  $('devNote').textContent='';show('screen-read');goStep(0);
+}
+function paint(fn){ws.forEach((_,i)=>{const e=$('w'+i);e.className='w';fn&&fn(e,i)})}
+const hl=i=>{for(const e of document.querySelectorAll('.w.hl'))e.classList.remove('hl');if(i>=0){const e=$('w'+i);e&&e.classList.add('hl')}};
+function renderSteps(){$('steps').innerHTML=STEPS.map((s,i)=>`<button data-s="${i}" class="${i===step?'on':i<reach?'did':''}" ${i>reach?'disabled':''}>${i+1}. ${s}</button>`).join('')}
+$('steps').onclick=e=>{const b=e.target.closest('button[data-s]');if(b&&!b.disabled)goStep(+b.dataset.s)};
+const nextBtn=(label,cls='mint')=>`<button class="${cls}" id="nextStep">${label}</button>`;
+function bindNext(){const b=$('nextStep');if(b)b.onclick=()=>{reach=Math.max(reach,step+1);goStep(step+1)}}
+const MIC='<svg class="mic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="8" y="2" width="8" height="13" rx="4" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
+function stopAll(){stopSpeak();if(active)active.stop();active=null;clearInterval(clock)}
+
+function goStep(s){
+  stopAll();step=s;reach=Math.max(reach,s);renderSteps();$('fixlist').innerHTML='';
+  if(s===4){renderQuiz();show('screen-quiz');return}
+  show('screen-read');paint();
+  const msg=$('readMsg'),ctl=$('ctl');
+  if(s===0){
+    msg.textContent='선생님 목소리를 들으며 노란 글자를 눈으로 따라가요.';
+    ctl.innerHTML=`<div class="row"><button id="play">들어 보기</button>${reach>0?nextBtn('다음: 따라 읽기'):''}</div>`;
+    $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,0.9,hl,()=>{reach=Math.max(reach,1);goStep(0)})};
+  }
+  if(s===1){sIdx=Math.min(sIdx,sents.length-1);oneSentence()}
+  if(s===2)solo();
+  if(s===3){
+    msg.textContent='목소리와 같은 빠르기로 소리 내어 함께 읽어요.';
+    ctl.innerHTML=`<div class="row"><button id="play">함께 읽기 시작</button>${reach>3?nextBtn('문제 풀러 가기','pink'):''}</div>`;
+    $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,1,hl,()=>{reach=Math.max(reach,4);goStep(3)})};
+  }
+  bindNext();
+}
+
+function oneSentence(){
+  const [a,b]=sents[sIdx];
+  paint((e,i)=>{if(i<a||i>b)e.classList.add('dim')});
+  $('readMsg').textContent=`${sIdx+1}번째 문장이에요. 먼저 듣고, 똑같이 따라 읽어요. (${sIdx+1}/${sents.length})`;
+  const last=sIdx===sents.length-1;
+  $('ctl').innerHTML=`<div class="row"><button class="ghost" id="play">들어 보기</button><button id="say">${MIC}따라 읽기</button>
+    ${sIdx>0?'<button class="ghost small" id="prev">앞 문장</button>':''}
+    <button class="mint" id="nextS" hidden>${last?'다음: 스스로 읽기':'다음 문장'}</button></div>
+    <div class="listen" id="lsn" hidden><span class="dots"><span></span><span></span><span></span></span><span>듣고 있어요…</span></div>`;
+  const text=ws.slice(a,b+1).join(' ');
+  $('play').onclick=()=>speak(text,0.85,i=>hl(i<0?-1:a+i));
+  if($('prev'))$('prev').onclick=()=>{sIdx--;oneSentence()};
+  $('say').onclick=()=>{
+    stopSpeak();$('say').disabled=true;$('lsn').hidden=false;
+    hear(false,null,r=>{
+      $('lsn').hidden=true;$('say').disabled=false;$('nextS').hidden=false;
+      if(r.err){$('readMsg').textContent=micMsg(r.err);return}
+      if(!r.text){$('readMsg').textContent='목소리가 들리지 않았어요. 조금 더 크게 다시 읽어 볼까요?';return}
+      const idx=[];for(let i=a;i<=b;i++)idx.push(i);
+      const ok=align(idx,r.text),bad=idx.filter(i=>!ok.has(i));
+      paint((e,i)=>{if(i<a||i>b)e.classList.add('dim');else if(bad.includes(i))e.classList.add('bad')});
+      $('readMsg').textContent=bad.length?'빨간 어절을 한 번 더 들어 보고 따라 읽어 볼까요?':'아주 잘 따라 읽었어요!';
+    });
+  };
+  $('nextS').onclick=()=>{if(last){reach=Math.max(reach,2);goStep(2)}else{sIdx++;oneSentence()}};
+}
+
+function solo(note){
+  $('readMsg').textContent=note||'이번엔 혼자서 읽어요. 시작을 누르면 1분 동안 읽을 수 있어요.';
+  $('ctl').innerHTML=`<div class="row"><button class="pink" id="go">${MIC}시작</button>${reach>2?nextBtn('다음: 함께 읽기'):''}</div>
+    <div class="listen" id="lsn" hidden><span class="timer" id="tm">60</span><span class="dots"><span></span><span></span><span></span></span><span>듣고 있어요…</span><button class="ghost small" id="end">다 읽었어요</button></div>
+    <div id="soloRes"></div>`;
+  if(res)showSolo(note);
+  $('go').onclick=()=>{
+    res=null;wrong=[];$('fixlist').innerHTML='';$('soloRes').innerHTML='';paint();
+    $('go').disabled=true;$('lsn').hidden=false;const t0=Date.now();let running=true;$('tm').textContent=60;
+    clock=setInterval(()=>{const left=60-Math.floor((Date.now()-t0)/1000);$('tm').textContent=Math.max(0,left);if(left<=0){clearInterval(clock);active&&active.stop()}},250);
+    $('end').onclick=()=>{clearInterval(clock);active&&active.stop()};
+    hear(true,()=>running&&Date.now()-t0<60000,r=>{
+      running=false;clearInterval(clock);
+      reach=Math.max(reach,3);
+      if(r.err){solo(micMsg(r.err));bindNext();return}
+      if(!r.text){solo('목소리가 들리지 않았어요. 시작을 누르고 다시 읽어 볼까요?');bindNext();return}
+      const sec=Math.min(60,Math.max(1,Math.round((Date.now()-t0)/1000)));
+      const all=ws.map((_,i)=>i),ok=align(all,r.text);
+      const last=Math.max(-1,...[...ok].filter(i=>clean(ws[i])));
+      const bad=all.filter(i=>i<=last&&!ok.has(i)),read=last+1;
+      res={read,err:bad.length,ok:read-bad.length,sec};
+      wrong=bad.map(i=>({i,ok:false}));
+      solo();bindNext();
+    });
+  };
+  bindNext();
+}
+function showSolo(note){
+  paint((e,i)=>{const x=wrong.find(w=>w.i===i);if(x)e.classList.add(x.ok?'fixed':'bad');else if(i>=res.read)e.classList.add('dim')});
+  const w=wcpm({읽은초:res.sec,바른어절:res.ok});
+  $('soloRes').innerHTML=`<div class="mini"><div><b>${res.read}</b>읽은 어절</div><div class="r"><b>${res.err}</b>틀린 어절</div><div class="g"><b>${w}</b>1분에 바르게 읽은 어절</div></div>`;
+  $('readMsg').textContent=note||(wrong.length&&!wrong.every(x=>x.ok)?'빨간 어절만 또박또박 다시 읽어 볼까요?':'잘했어요! 이제 함께 읽기로 가요.');
+  renderFix();
+}
+function renderFix(){
+  $('fixlist').innerHTML=wrong.map((x,k)=>`<div class="fix ${x.ok?'good':''}"><div><b>${esc(ws[x.i])}</b><small>${x.ok?'잘 읽었어요!':'이 어절을 다시 읽어 봐요'}</small></div>${x.ok?'<span class="ok">통과</span>':`<div class="row"><button class="ghost small" data-p="${k}">들어 보기</button><button class="small" data-k="${k}">다시 읽기</button></div>`}</div>`).join('');
+}
+$('fixlist').onclick=e=>{
+  const p=e.target.closest('button[data-p]');if(p){speak(ws[wrong[+p.dataset.p].i],0.8,()=>{});return}
+  const b=e.target.closest('button[data-k]');if(!b)return;
+  const x=wrong[+b.dataset.k];b.disabled=true;b.textContent='듣는 중…';
+  hear(false,null,r=>{
+    if(r.err){showSolo(micMsg(r.err));return}
+    if(r.text&&r.text.replace(/\s/g,'').includes(clean(ws[x.i])))x.ok=true;
+    showSolo(x.ok?null:'아직 조금 달라요. 들어 보기를 누르고 다시 해 봐요.');
+  });
+};
+$('quitRead').onclick=()=>{stopAll();tab=cur.단계;renderHome();show('screen-home')};
+
+/* ---------- 문제 ---------- */
+function renderQuiz(){
+  $('quizErr').textContent='';
+  $('quiz').innerHTML=cur.문제.map((q,i)=>`<div class="q"><p>${i+1}. ${esc(q.q)}</p><div class="opts">${q.o.map(o=>`<button data-q="${i}" data-o="${esc(o)}" class="${answers[i]===o?'pick':''}">${esc(o)}</button>`).join('')}</div></div>`).join('');
+  $('submitQuiz').disabled=Object.keys(answers).length<cur.문제.length;
+}
+$('quiz').onclick=e=>{const b=e.target.closest('button[data-q]');if(!b)return;answers[b.dataset.q]=b.dataset.o;renderQuiz()};
+$('backRead').onclick=()=>goStep(3);
+$('submitQuiz').onclick=()=>{
+  const right=cur.문제.filter((q,i)=>answers[i]===q.a).length,pass=right>=2;
+  const rec={단계:cur.단계,차시:cur.차시,읽은어절:res?res.read:null,오류어절:res?res.err:null,바른어절:res?res.ok:null,읽은초:res?res.sec:null,
+             틀린어절:wrong.map(x=>clean(ws[x.i])).join(', '),정답수:right};
+  const done=note=>{
+    const w=wcpm({읽은초:rec.읽은초,바른어절:rec.바른어절});
+    $('resTitle').textContent=pass?`${cur.단계}단계 ${cur.차시}차시 통과!`:'조금만 더 해 봐요';
+    $('resWcpm').textContent=w===null?'-':w;
+    $('resErr').textContent=rec.오류어절===null?'-':rec.오류어절;
+    $('resQuiz').textContent=`${right}/${cur.문제.length}`;
+    $('resMsg').textContent=note||(pass?'다음 징검다리가 열렸어요. 내일 또 만나요!':'문제를 2개 이상 맞히면 다음 차시가 열려요.');
+    show('screen-result');
+  };
+  if(isPreview()){done('선생님 미리 보기라 기록은 저장하지 않았어요.');return}
+  const btn=$('submitQuiz');btn.disabled=true;btn.textContent='저장 중…';
+  api('save',{rec}).then(rs=>{
+    records=rs;calcLevel();btn.textContent='다 풀었어요';done();
+  }).catch(e=>{
+    btn.disabled=false;btn.textContent='다 풀었어요';
+    $('quizErr').textContent='저장하지 못했어요. 다시 눌러 주세요. ('+errMsg(e)+')';
+  });
+};
+$('backHome').onclick=()=>{tab=myLevel;renderHome();show('screen-home')};
+
+/* ---------- 교사 ---------- */
+function loadClass(){
+  $('tbody').innerHTML='<tr><td colspan="7">불러오는 중…</td></tr>';
+  api('class',{반:$('classSel').value}).then(rows=>{
+    $('tbody').innerHTML=rows.length?rows.map(r=>{
+      const up=r.첫기록!==null&&r.최근기록!==null&&r.최근기록>r.첫기록?` <span class="up">+${r.최근기록-r.첫기록}</span>`:'';
+      const now=r.차시>LESSONS?`${r.단계}단계 완료`:`${r.단계}단계 ${r.차시}차시`;
+      return `<tr><td>${esc(r.번호)}</td><td>${esc(r.이름)}</td><td>${now}</td><td><div class="bar"><i style="width:${Math.round(Math.min(LESSONS,r.차시-1)/LESSONS*100)}%"></i></div></td><td>${r.첫기록===null?'-':esc(r.첫기록)+'어절'}</td><td>${r.최근기록===null?'-':esc(r.최근기록)+'어절'}${up}</td><td>${esc(r.최근날짜||'아직 안 함')}</td></tr>`;
+    }).join(''):'<tr><td colspan="7">이 반에 등록된 학생이 없어요. 학생 시트를 확인해 주세요.</td></tr>';
+  }).catch(e=>{$('tbody').innerHTML='<tr><td colspan="7" class="err">'+esc(errMsg(e))+'</td></tr>'});
+}
+$('classSel').onchange=loadClass;$('refresh').onclick=loadClass;
+$('switchBtn').onclick=()=>{
+  stopAll();teacherView=!teacherView;
+  $('switchBtn').textContent=teacherView?'학생 화면 미리 보기':'선생님 화면 보기';
+  $('hello').textContent=teacherView?'선생님':'선생님 · 학생 화면 미리 보기';
+  if(teacherView){loadClass();show('screen-teacher')}else{calcLevel();tab=1;renderHome();show('screen-home')}
+};
+}
+</script>
+</body></html>
