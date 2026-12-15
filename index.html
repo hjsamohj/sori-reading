@@ -78,6 +78,7 @@ button:disabled{opacity:.45;cursor:default}
 .w{border-radius:10px;padding:0 3px;transition:background .2s,opacity .2s}
 .w.hl{background:var(--hl)}
 .w.dim{opacity:.3}
+.w.lab{color:var(--soft);font-size:.8em}
 .w.bad{background:var(--redbg);color:var(--red);text-decoration:underline wavy var(--red);text-underline-offset:6px}
 .w.fixed{background:var(--goodbg);color:var(--good)}
 .mic{width:28px;height:28px;vertical-align:-6px;margin-right:6px}
@@ -267,7 +268,9 @@ main{padding-block:22px 48px}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LESSONS=30;
-const LEVELS=[{n:1,label:'1단계',sub:'1학년 수준 · 50~100어절'},{n:2,label:'2단계',sub:'2학년 수준 · 100~120어절'},{n:3,label:'3단계',sub:'3학년 수준 · 120~140어절'}];
+const LV_SUB={1:'1학년 · 읽기 유창성',2:'2학년 · 읽기 유창성',3:'3학년 · 읽기 유창성',4:'4학년 · 독해력',5:'5학년 · 독해력',6:'6학년 · 독해력'};
+let LEVELS=[1,2,3].map(n=>({n,label:n+'단계',sub:LV_SUB[n]||''}));let MAXLV=3;
+function setLevels(){const ns=[...new Set(PASSAGES.map(p=>p.단계))].sort((a,b)=>a-b);if(ns.length){LEVELS=ns.map(n=>({n,label:n+'단계',sub:LV_SUB[n]||''}));MAXLV=ns[ns.length-1]}}
 
 let ME=null,PASSAGES=[],records=[],myLevel=1,tab=1,teacherView=false;
 const isPreview=()=>ME&&ME.role==='teacher';
@@ -279,7 +282,7 @@ const key=(l,c)=>l+'-'+c;
 const find=(l,c)=>PASSAGES.find(p=>p.단계===l&&p.차시===c);
 function passed(){return new Set(records.filter(r=>r.통과==='O').map(r=>key(r.단계,r.차시)))}
 function nowLesson(l){const p=passed();let c=1;while(c<=LESSONS&&p.has(key(l,c)))c++;return c}
-function calcLevel(){myLevel=isPreview()?1:Math.min(3,Math.max(1,Number(ME.시작단계)||1));while(!isPreview()&&myLevel<3&&nowLesson(myLevel)>LESSONS)myLevel++}
+function calcLevel(){myLevel=isPreview()?1:Math.min(MAXLV,Math.max(1,Number(ME.시작단계)||1));while(!isPreview()&&myLevel<MAXLV&&nowLesson(myLevel)>LESSONS)myLevel++}
 function show(id){for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==id;window.scrollTo(0,0)}
 const wcpm=r=>r.바른어절===null||r.바른어절===undefined?null:(r.읽은초>0&&r.읽은초<60?Math.round(r.바른어절*60/r.읽은초):r.바른어절);
 
@@ -309,7 +312,7 @@ function api(action,extra){
 if(LOGIN_URL.startsWith('여기에')||API_URL.startsWith('여기에')){$('loading').textContent='설정이 필요해요: index.html 안의 LOGIN_URL, API_URL에 웹앱 주소를 넣어 주세요.'}
 else if(!token)logout();
 else api('init').then(d=>{
-  ME=d.me;PASSAGES=d.passages;records=d.records;$('loading').hidden=true;$('logoutBtn').hidden=false;
+  ME=d.me;PASSAGES=d.passages;records=d.records;setLevels();$('loading').hidden=true;$('logoutBtn').hidden=false;
   if(ME.role==='none'){$('noneEmail').textContent=ME.email||'(계정을 알 수 없음)';show('screen-none');return}
   if(ME.role==='teacher'){
     $('switchBtn').hidden=false;$('hello').textContent='선생님';
@@ -339,7 +342,7 @@ function renderHome(){
   }).join('');
   const nl=nowLesson(myLevel),t=find(myLevel,nl);
   $('todayTitle').textContent=nl>LESSONS?'모든 차시를 마쳤어요!':t?`오늘은 ${myLevel}단계 ${nl}차시 「${t.제목}」`:`오늘은 ${myLevel}단계 ${nl}차시`;
-  $('todaySrc').textContent=t?`${t.출처} · ${words(t.지문).length}어절`:'지문 준비 중';
+  $('todaySrc').textContent=t?t.출처:'지문 준비 중';
   $('startBtn').disabled=!t;
   $('recs').innerHTML=records.length?records.slice().reverse().map(r=>{const w=wcpm(r);return `<li><span class="badge">${esc(r.단계)}-${esc(r.차시)}</span><span>${esc(r.날짜)} · 1분에 바르게 ${w===null?'-':esc(w)}어절 · 문제 ${esc(r.정답수)}개</span><span class="${r.통과==='O'?'ok':'no'}">${r.통과==='O'?'통과':'다시'}</span></li>`}).join(''):'<li>아직 기록이 없어요. 첫 차시를 시작해 볼까요?</li>';
 }
@@ -392,25 +395,34 @@ function hear(cont,keep,cb){ // cb({text}) 또는 cb({err})
 }
 function align(idxs,said){
   const s=(said||'').replace(/\s/g,'');let pos=0;const ok=new Set();
-  for(const i of idxs){const w=clean(ws[i]);if(!w){ok.add(i);continue}
+  for(const i of idxs){const w=clean(ws[i]);if(!w||skipW.has(i)){ok.add(i);continue}
     const f=s.indexOf(w,pos);if(f>=0&&f-pos<30){ok.add(i);pos=f+w.length}}
   return ok;
 }
 
 /* ---------- 읽기 활동 ---------- */
 const STEPS=['들으며 눈으로 읽기','따라 읽기','스스로 읽기 (1분)','함께 읽기','이해 문제'];
-let cur=null,ws=[],sents=[],step=0,reach=0,sIdx=0,res=null,wrong=[],answers={},clock=null,acts={},heardS=new Set();
+let skipW=new Set(),cur=null,ws=[],sents=[],step=0,reach=0,sIdx=0,res=null,wrong=[],answers={},clock=null,acts={},heardS=new Set();
 const mark=(k,v)=>{if(v==='건너뜀'&&acts[k]==='했음')return;acts[k]=v};
 function open(l,c){
-  cur=find(l,c);if(!cur)return;ws=words(cur.지문);
-  sents=[];let a=0;ws.forEach((w,i)=>{if(/[.?!]["”']?$/.test(w)||i===ws.length-1){sents.push([a,i]);a=i+1}});
+  cur=find(l,c);if(!cur)return;
+  ws=[];skipW=new Set();const lineEnd=new Set();let html='';
+  String(cur.지문).split(/\n/).forEach(line=>{
+    const t=words(line);if(!t.length)return;
+    const ci=t.findIndex(x=>x===':'||/^[^\s]+:$/.test(x));const lab=ci>=0&&ci<=2;
+    t.forEach((w,k)=>{const i=ws.length;ws.push(w);if(lab&&k<=ci)skipW.add(i);
+      html+=`<span class="w${lab&&k<=ci?' lab':''}" id="w${i}">${esc(w)}</span> `});
+    lineEnd.add(ws.length-1);html+='<br>';
+  });
+  sents=[];let a=0;ws.forEach((w,i)=>{if((/[.?!…]["”’']?$/.test(w)&&!skipW.has(i))||lineEnd.has(i)||i===ws.length-1){sents.push([a,i]);a=i+1}});
   step=0;reach=0;sIdx=0;res=null;wrong=[];answers={};acts={듣기:'',따라읽기:'',스스로읽기:'',함께읽기:''};heardS=new Set();
   $('readTitle').textContent=`${cur.단계}단계 ${cur.차시}차시 「${cur.제목}」`;
-  $('readSrc').textContent=`${cur.출처} · ${ws.length}어절`;
-  $('passage').innerHTML=ws.map((w,i)=>`<span class="w" id="w${i}">${esc(w)}</span>`).join(' ');
+  $('readSrc').textContent=`${cur.출처} · ${ws.length-skipW.size}어절`;
+  $('passage').innerHTML=html;
   $('devNote').textContent='';show('screen-read');goStep(0);
 }
-function paint(fn){ws.forEach((_,i)=>{const e=$('w'+i);e.className='w';fn&&fn(e,i)})}
+function speakRange(a,b,rate,onEnd){const idx=[];for(let i=a;i<=b;i++)if(!skipW.has(i))idx.push(i);speak(idx.map(i=>ws[i]).join(' '),rate,k=>hl(k<0?-1:idx[k]),onEnd)}
+function paint(fn){ws.forEach((_,i)=>{const e=$('w'+i);e.className=skipW.has(i)?'w lab':'w';fn&&fn(e,i)})}
 const hl=i=>{for(const e of document.querySelectorAll('.w.hl'))e.classList.remove('hl');if(i>=0){const e=$('w'+i);e&&e.classList.add('hl')}};
 function renderSteps(){$('steps').innerHTML=STEPS.map((s,i)=>`<button data-s="${i}" class="${i===step?'on':i<reach?'did':''}" ${i>reach?'disabled':''}>${i+1}. ${s}</button>`).join('')}
 $('steps').onclick=e=>{const b=e.target.closest('button[data-s]');if(b&&!b.disabled)goStep(+b.dataset.s)};
@@ -428,7 +440,7 @@ function goStep(s){
   if(s===0){
     msg.textContent='선생님 목소리를 들으며 노란 글자를 눈으로 따라가요.';
     ctl.innerHTML=`<div class="row"><button id="play">들어 보기</button>${acts.듣기==='했음'?nextBtn('다음: 따라 읽기'):'<button class="ghost small" id="skip">듣기 건너뛰기</button>'}</div>`;
-    $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,0.9,hl,()=>{mark('듣기','했음');reach=Math.max(reach,1);goStep(0)})};
+    $('play').onclick=()=>{$('play').disabled=true;speakRange(0,ws.length-1,0.9,()=>{mark('듣기','했음');reach=Math.max(reach,1);goStep(0)})};
     if($('skip'))$('skip').onclick=()=>{mark('듣기','건너뜀');reach=Math.max(reach,1);goStep(1)};
   }
   if(s===1){sIdx=0;followReady()}
@@ -436,7 +448,7 @@ function goStep(s){
   if(s===3){
     msg.textContent='목소리와 같은 빠르기로 소리 내어 함께 읽어요.';
     ctl.innerHTML=`<div class="row"><button id="play">함께 읽기 시작</button>${acts.함께읽기==='했음'?nextBtn('문제 풀러 가기','pink'):'<button class="ghost small" id="skip">함께 읽기 건너뛰기</button>'}</div>`;
-    $('play').onclick=()=>{$('play').disabled=true;speak(cur.지문,1,hl,()=>{mark('함께읽기','했음');reach=Math.max(reach,4);goStep(3)})};
+    $('play').onclick=()=>{$('play').disabled=true;speakRange(0,ws.length-1,1,()=>{mark('함께읽기','했음');reach=Math.max(reach,4);goStep(3)})};
     if($('skip'))$('skip').onclick=()=>{mark('함께읽기','건너뜀');reach=Math.max(reach,4);goStep(4)};
   }
   bindNext();
@@ -471,7 +483,7 @@ function followSentence(){
   paint((e,i)=>{if(i<a||i>b)e.classList.add('dim')});
   $('lsn').hidden=true;
   $('readMsg').textContent=`${sIdx+1}번째 문장을 잘 들어요. (${sIdx+1}/${sents.length})`;
-  speak(ws.slice(a,b+1).join(' '),0.85,i=>hl(i<0?-1:a+i),()=>{if(followOn)followListen()});
+  speakRange(a,b,0.85,()=>{if(followOn)followListen()});
 }
 function followListen(){
   if(!followOn)return;
